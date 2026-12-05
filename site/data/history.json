@@ -30,5 +30,21 @@
   "silver_krw_don": 6921,
   "gold_krw_dod_pct": -0.41,
   "silver_krw_dod_pct": -4.33
+ },
+ {
+  "date": "2026-12-05",
+  "weekday": "토",
+  "note": "",
+  "gold_spot": 3795.15,
+  "gold_fut": 3820.1,
+  "silver_spot": 46.35,
+  "silver_fut": 46.5,
+  "usdkrw": 1316.39,
+  "gold_spread_pct": 0.66,
+  "silver_spread_pct": 0.32,
+  "gold_krw_don": 602331,
+  "silver_krw_don": 7357,
+  "gold_krw_dod_pct": 3.73,
+  "silver_krw_dod_pct": 6.3
  }
 ]
