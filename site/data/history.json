@@ -132,15 +132,15 @@
   "weekday": "토",
   "note": "",
   "gold_spot": 3731.42,
-  "gold_fut": 3753.4,
+  "gold_fut": 3743.7,
   "silver_spot": 43.85,
-  "silver_fut": 43.88,
-  "usdkrw": 1325.91,
-  "gold_spread_pct": 0.59,
-  "silver_spread_pct": 0.09,
-  "gold_krw_don": 596500,
-  "silver_krw_don": 7009,
-  "gold_krw_dod_pct": 0.31,
-  "silver_krw_dod_pct": 0.63
+  "silver_fut": 43.29,
+  "usdkrw": 1323.7,
+  "gold_spread_pct": 0.33,
+  "silver_spread_pct": -1.26,
+  "gold_krw_don": 595505,
+  "silver_krw_don": 6997,
+  "gold_krw_dod_pct": 0.14,
+  "silver_krw_dod_pct": 0.46
  }
 ]
