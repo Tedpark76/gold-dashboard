@@ -179,16 +179,16 @@
   "date": "2026-12-16",
   "weekday": "수",
   "note": "",
-  "gold_spot": 3688.83,
-  "gold_fut": 3706.5,
-  "silver_spot": 42.62,
-  "silver_fut": 42.81,
-  "usdkrw": 1348.45,
-  "gold_spread_pct": 0.48,
-  "silver_spread_pct": 0.45,
-  "gold_krw_don": 599716,
-  "silver_krw_don": 6930,
-  "gold_krw_dod_pct": 0.37,
-  "silver_krw_dod_pct": 0.41
+  "gold_spot": 3682.06,
+  "gold_fut": 3702.1,
+  "silver_spot": 42.32,
+  "silver_fut": 42.55,
+  "usdkrw": 1349.75,
+  "gold_spread_pct": 0.54,
+  "silver_spread_pct": 0.55,
+  "gold_krw_don": 599192,
+  "silver_krw_don": 6887,
+  "gold_krw_dod_pct": 0.28,
+  "silver_krw_dod_pct": -0.22
  }
 ]
