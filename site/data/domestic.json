@@ -11,14 +11,14 @@
  "silver_buy_abs": 190,
  "silver_sell_chg": 160,
  "silver_sell_abs": 160,
- "date": "2026-12-24",
- "updated_at": "2026-12-24T18:11+09:00",
+ "date": "2026-12-25",
+ "updated_at": "2026-12-25T10:10+09:00",
  "source": "koreagold.kr",
  "prev": {
-  "gold_buy": 683000,
-  "gold_sell": 605500,
-  "silver_buy": 7440,
-  "silver_sell": 6360,
-  "date": "2026-12-23"
+  "gold_buy": 689000,
+  "gold_sell": 608500,
+  "silver_buy": 7630,
+  "silver_sell": 6520,
+  "date": "2026-12-24"
  }
 }
