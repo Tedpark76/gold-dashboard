@@ -327,12 +327,12 @@
   "gold_fut": 3646.7,
   "silver_spot": 42.62,
   "silver_fut": 42.42,
-  "usdkrw": 1336.25,
+  "usdkrw": 1332.78,
   "gold_spread_pct": 0.27,
   "silver_spread_pct": -0.46,
-  "gold_krw_don": 585938,
-  "silver_krw_don": 6867,
-  "gold_krw_dod_pct": 0.18,
-  "silver_krw_dod_pct": 0.19
+  "gold_krw_don": 584417,
+  "silver_krw_don": 6849,
+  "gold_krw_dod_pct": -0.08,
+  "silver_krw_dod_pct": -0.07
  }
 ]
