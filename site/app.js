@@ -98,8 +98,8 @@
     const small = opts === true || !!(opts && opts.small);
     const unit = !!(opts && opts.unit);
     const re = unit
-      ? /(\(1돈\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/
-      : /(\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/;
+      ? /(\(1돈\)|\(0원\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/
+      : /(\(0원\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/;
     const parts = String(text).split(re);
     parts.forEach((part, i) => {
       if (!part) return;
@@ -112,6 +112,7 @@
           const st = stateAfter(parts, i);
           s.className = 'gd-pct ' + (st || (v > 0 ? 'up' : (v < 0 ? 'down' : ''))) + (small && !st ? ' sm' : '');
         }
+        if (s.className.indexOf('gd-pct') === 0 && !/ (up|down|conta|back)/.test(s.className)) s.style.color = 'var(--color-fg-muted)';   // 증감 없음은 회색
         s.textContent = part;
         el.appendChild(s);
       } else {
@@ -668,7 +669,7 @@
     c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
     c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
   }
-  const ATOM_RE = /(\(1돈\)|\(변동 [\d,]+원\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/;
+  const ATOM_RE = /(\(1돈\)|\(변동 [\d,]+원\)|\(0원\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/;
   function textUnits(text) {
     const units = [];
     String(text).split(ATOM_RE).forEach((seg, i) => {
@@ -805,8 +806,8 @@
     const unitFont = o.unitPx ? fontWithPx(baseFont, o.unitPx) : scaledFont(baseFont, o.unit || 0.6);
     const chgFont = o.chgPx ? fontWithPx(baseFont, o.chgPx) : (o.chg ? scaledFont(baseFont, o.chg) : baseFont);
     const re = hasUnit
-      ? /(\(1돈\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/
-      : (hasChg ? /(\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/ : /([+\-−]\d[\d,]*(?:\.\d+)?(?:%|원))/);
+      ? /(\(1돈\)|\(0원\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/
+      : (hasChg ? /(\(0원\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/ : /([+\-−]\d[\d,]*(?:\.\d+)?(?:%|원))/);
     const parts = String(text).split(re);
     parts.forEach((part, i) => {
       if (!part) return;
@@ -817,7 +818,7 @@
         } else {
           const v = parseFloat(part.replace(/[(),]/g, '').replace('−', '-'));
           const st = o.noState ? '' : stateAfter(parts, i);
-          col = st === 'conta' ? INF.conta : (st === 'back' ? INF.back : (v > 0 ? INF.up : (v < 0 ? INF.down : base)));
+          col = st === 'conta' ? INF.conta : (st === 'back' ? INF.back : (v > 0 ? INF.up : (v < 0 ? INF.down : '#6b7280')));
           if (!st) font = chgFont;
         }
       }
@@ -1121,7 +1122,32 @@
     return buildInfographic(INFO_SCALE, H);
   }
   /* ---------- 웹툰 스타일 (데이터로 매번 새로 그림) ---------- */
-  const TOON = '"Jua", ' + FONT;
+  /* 시황 요약의 모든 글자는 한 글꼴(Noto Sans KR)로만 그린다.
+     웹폰트는 글자 묶음별로 나뉘어 있어서, 실제로 쓰는 글자를 모두 받은 뒤에 그려야 글꼴이 섞이지 않는다.
+     하나라도 못 받으면 전체를 기본 고딕(FONT)으로 그린다. */
+  const TOON_FAMILY = 'GD Toon KR';
+  const TOON_CSS = 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@600;700;800&display=swap';
+  let TOON = FONT;
+  let toonCssPromise = null;
+  function loadToonCss() {
+    if (!toonCssPromise) {
+      toonCssPromise = fetch(TOON_CSS).then((res) => { if (!res.ok) throw new Error('font css'); return res.text(); }).then((css) => {
+        const st = document.createElement('style');
+        st.textContent = css.replace(/(['"])Noto Sans KR\1/g, "'" + TOON_FAMILY + "'");
+        document.head.appendChild(st);
+      });
+      toonCssPromise.catch(() => { toonCssPromise = null; });
+    }
+    return toonCssPromise;
+  }
+  async function prepareToonFont(chars) {
+    const text = Array.from(new Set(chars)).join('');
+    const job = loadToonCss().then(() => Promise.all(['600', '700', '800'].map((w) => document.fonts.load(w + ' 30px "' + TOON_FAMILY + '"', text))))
+      .then((sets) => sets.every((x) => x.length > 0));
+    let ok = false;
+    try { ok = await Promise.race([job, new Promise((res) => setTimeout(() => res(false), 10000))]); } catch (e) { ok = false; }
+    TOON = ok ? '"' + TOON_FAMILY + '", ' + FONT : FONT;
+  }
   const INK = '#1a1a1a';
   function pth(c, d, fill, stroke, lw) {
     const p = new Path2D(d);
@@ -1172,7 +1198,7 @@
     cir(c, 90, 96, 60, base, INK, 5);
     c.setLineDash([2, 7]); cir(c, 90, 96, 47, null, ring, 3); c.setLineDash([]);
     pth(c, 'M52 66 A44 44 0 0 1 80 46', null, 'rgba(255,255,255,0.7)', 6);
-    txt(c, gold ? '금' : '은', 90, 72, '900 22px ' + TOON, tone, 'center');
+    txt(c, gold ? '금' : '은', 90, 72, '800 22px ' + TOON, tone, 'center');
     ell(c, 52, 118, 9, 5, 'rgba(255,143,163,0.75)'); ell(c, 128, 118, 9, 5, 'rgba(255,143,163,0.75)');
     if (expr === 'proud') {
       pth(c, 'M60 104 q10 -14 20 0 M100 104 q10 -14 20 0', null, INK, 5);
@@ -1207,7 +1233,7 @@
     box(c, 25, 40, 170, 100, 10, '#6cc48a', INK, 5);
     c.setLineDash([3, 6]); box(c, 38, 52, 144, 76, 6, null, '#2f7d4d', 3); c.setLineDash([]);
     cir(c, 110, 100, 26, '#8fdcab', '#2f7d4d', 3);
-    txt(c, '$', 110, 112, '900 34px ' + TOON, '#1f6b3d', 'center');
+    txt(c, '$', 110, 112, '800 34px ' + TOON, '#1f6b3d', 'center');
     if (strong) { pth(c, 'M62 62 l26 8 M158 62 l-26 8', null, INK, 6); pth(c, 'M92 132 q18 10 36 0', null, INK, 5); }
     else { pth(c, 'M62 70 l26 -8 M158 70 l-26 -8', null, INK, 6); pth(c, 'M92 140 q18 -10 36 0', null, INK, 5); pth(c, 'M170 56 q8 12 0 18 q-8 -6 0 -18z', '#7cc8ff', INK, 3); }
     cir(c, 78, 82, 6, INK); cir(c, 142, 82, 6, INK);
@@ -1221,7 +1247,7 @@
     box(c, 12, 158, 176, 22, 0, '#9f8cf2', INK, 5);
     cir(c, 80, 54, 5, INK); cir(c, 120, 54, 5, INK);
     pth(c, 'M68 42 l20 7 M132 42 l-20 7', null, INK, 5); pth(c, 'M86 62 h28', null, INK, 4);
-    txt(c, label || '연준', 100, 85, '900 13px ' + TOON, INK, 'center');
+    txt(c, label || '연준', 100, 85, '800 13px ' + TOON, INK, 'center');
     c.restore();
   }
   function shieldArt(c, x, y, w) {
@@ -1323,7 +1349,7 @@
     if (pct === null || pct === undefined || !(Math.abs(pct) >= 0.005)) return;
     const col = pct > 0 ? INF.up : INF.down;
     c.save();
-    c.font = '900 46px ' + TOON; c.lineJoin = 'round'; c.lineWidth = 10; c.strokeStyle = '#ffffff';
+    c.font = '800 46px ' + TOON; c.lineJoin = 'round'; c.lineWidth = 10; c.strokeStyle = '#ffffff';
     c.textAlign = pct > 0 ? 'right' : 'left';
     const x = pct > 0 ? leftX : rightX;
     c.strokeText(fSign(pct) + '%', x, y);
@@ -1339,7 +1365,7 @@
     c.save(); c.translate(x, y); c.scale(w / 180, w / 180);
     poly(c, [[0, 62], [28, 10], [152, 10], [180, 62]], '#f6c32d', INK, 5);
     pth(c, 'M34 24 H120', null, 'rgba(255,255,255,0.75)', 6);
-    txt(c, '999.9', 90, 50, '900 18px ' + TOON, '#8a5a00', 'center');
+    txt(c, '999.9', 90, 50, '800 18px ' + TOON, '#8a5a00', 'center');
     c.restore();
   }
   function iconGoldBars(c, cx, cy, s) {
@@ -1408,7 +1434,7 @@
       box(c, 18, 70, 18, 44, 6, '#9aa8ba', INK, 4); box(c, 164, 70, 18, 44, 6, '#9aa8ba', INK, 4);
       box(c, 36, 30, 128, 116, 24, '#cfd8e3', INK, 5);
       cir(c, 72, 88, 14, '#7dd3fc', INK, 4); cir(c, 128, 88, 14, '#7dd3fc', INK, 4);
-      txt(c, 'AI', 100, 64, '900 22px ' + TOON, INK, 'center');
+      txt(c, 'AI', 100, 64, '800 22px ' + TOON, INK, 'center');
       box(c, 68, 114, 64, 20, 6, '#fff', INK, 4);
       pth(c, 'M84 114 v20 M100 114 v20 M116 114 v20', null, INK, 3);
       box(c, 60, 150, 80, 38, 10, '#9aa8ba', INK, 4);
@@ -1463,7 +1489,7 @@
   function iconRate(c, cx, cy, s) {
     iconBox(c, cx, cy, s, () => {
       cir(c, 96, 104, 80, '#c7b8ff', INK, 6);
-      txt(c, '%', 96, 136, '900 100px ' + TOON, INK, 'center');
+      txt(c, '%', 96, 136, '800 100px ' + TOON, INK, 'center');
       poly(c, [[150, 44], [178, 44], [164, 18]], '#dc2626', INK, 3);
       poly(c, [[150, 62], [178, 62], [164, 88]], '#2563eb', INK, 3);
     });
@@ -1486,14 +1512,14 @@
       box(c, 118, 46, 32, 30, 5, '#f59e0b', INK, 4);
       cir(c, 86, 162, 14, '#334155', INK, 4); cir(c, 142, 162, 14, '#334155', INK, 4);
       poly(c, [[146, 6], [192, 6], [192, 36], [146, 36], [132, 21]], '#ffffff', INK, 4);
-      txt(c, '↑', 166, 30, '900 24px ' + TOON, '#dc2626', 'center');
+      txt(c, '↑', 166, 30, '800 24px ' + TOON, '#dc2626', 'center');
     });
   }
   function iconPPI(c, cx, cy, s) {
     iconBox(c, cx, cy, s, () => {
       factoryArt(c, 6, 50, 176);
       poly(c, [[132, 6], [188, 6], [188, 42], [132, 42], [118, 24]], '#ffffff', INK, 4);
-      txt(c, '₩', 162, 34, '900 26px ' + TOON, INK, 'center');
+      txt(c, '₩', 162, 34, '800 26px ' + TOON, INK, 'center');
     });
   }
   function iconFed(c, cx, cy, s) {
@@ -1503,7 +1529,7 @@
     iconBox(c, cx, cy, s, () => {
       box(c, 12, 54, 176, 92, 10, '#6cc48a', INK, 5);
       cir(c, 100, 100, 28, '#8fdcab', '#2f7d4d', 3);
-      txt(c, '$', 100, 112, '900 34px ' + TOON, '#1f6b3d', 'center');
+      txt(c, '$', 100, 112, '800 34px ' + TOON, '#1f6b3d', 'center');
       cir(c, 38, 100, 8, '#8fdcab', '#2f7d4d', 2); cir(c, 162, 100, 8, '#8fdcab', '#2f7d4d', 2);
     });
   }
@@ -1537,10 +1563,10 @@
   }
   function iconTag(c, cx, y, text, size) {
     const sz = size || 22;
-    c.font = '900 ' + sz + 'px ' + TOON;
+    c.font = '800 ' + sz + 'px ' + TOON;
     const w = c.measureText(text).width + 28;
     box(c, cx - w / 2, y, w, sz + 18, 0, '#ffe45c', INK, 4);
-    txt(c, text, cx, y + sz + 7, '900 ' + sz + 'px ' + TOON, INK, 'center');
+    txt(c, text, cx, y + sz + 7, '800 ' + sz + 'px ' + TOON, INK, 'center');
   }
   /* 달러·금리 컷: 캐릭터 양옆에 글에 나온 거시 이슈 그림을 작게 놓는다 (왼쪽 2, 오른쪽 2) */
   function macroProps(c, ox, oy, f, keys) {
@@ -1577,16 +1603,12 @@
     String(text).split(/<br>|\n/).forEach((p) => wrapText(c, p, maxW).forEach((l) => out.push(l)));
     return out;
   }
-  const RICH_SPLIT = /(\(변동 [\d,]+원\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/;
-  function richFont(baseFont, p, i) {
-    return i % 2 && p.charAt(0) === '(' ? scaledFont(baseFont, 0.6) : baseFont;
-  }
+  const RICH_SPLIT = /(\(변동 [\d,]+원\)|\(0원\)|\(?[+\-−]\d[\d,]*(?:\.\d+)?(?:%|원)\)?)/;
   function richWidth(c, line) {
     const baseFont = c.font;
     let total = 0;
     String(line).split(RICH_SPLIT).forEach((p, i) => {
       if (!p) return;
-      c.font = richFont(baseFont, p, i);
       total += c.measureText(p).width;
     });
     c.font = baseFont;
@@ -1605,10 +1627,9 @@
         } else {
           const v = parseFloat(p.replace(/[(),]/g, '').replace('−', '-'));
           const st = stateAfter(parts, i);
-          col = st === 'conta' ? INF.conta : (st === 'back' ? INF.back : (v > 0 ? INF.up : (v < 0 ? INF.down : base)));
+          col = st === 'conta' ? INF.conta : (st === 'back' ? INF.back : (v > 0 ? INF.up : (v < 0 ? INF.down : '#6b7280')));
         }
       }
-      c.font = richFont(baseFont, p, i);
       c.fillStyle = col;
       c.textAlign = 'left'; c.fillText(p, x, y); x += c.measureText(p).width;
     });
@@ -1616,22 +1637,22 @@
   }
   /* opts.nowrap: <br>로만 줄을 나누고, 가장 긴 줄에 맞춰 말풍선 폭을 늘린다 (시세 옆에 증감을 한 줄로 붙이기 위함) */
   function bubbleDraw(c, ox, oy, text, l, t, w, tail, size, opts) {
-    c.font = '900 ' + size + 'px ' + TOON;
+    c.font = '800 ' + size + 'px ' + TOON;
     const o = opts || {};
     let lines;
     if (o.nowrap) {
       lines = String(text).split(/<br>|\n/);
       const need = Math.max.apply(null, lines.map((ln) => richWidth(c, ln))) + 56;
       const cx0 = l + w / 2;
-      w = Math.min(Math.max(need, w), 720);
-      l = Math.max(10, Math.min(cx0 - w / 2, 740 - w));
+      if (!o.fixed) w = Math.min(Math.max(need, w), 720);
+      if (!o.fixed) l = Math.max(10, Math.min(cx0 - w / 2, 740 - w));
     } else {
       lines = paras(c, text, w - 48);
     }
     const lh = size * 1.3, h = lines.length * lh + 36;
     const x = ox + l, y = oy + t;
     box(c, x, y, w, h, 30, '#fff', INK, 4);
-    c.font = '900 ' + size + 'px ' + TOON;
+    c.font = '800 ' + size + 'px ' + TOON;
     lines.forEach((ln, i) => richCentered(c, ln, x + w / 2, y + 18 + (i + 1) * lh - size * 0.22, INK));
     const left = tail === 'dl' || tail === 'ul', down = tail === 'dl' || tail === 'dr';
     const bx = left ? x + 44 : x + w - 44 - 40, by = down ? y + h : y;
@@ -1646,20 +1667,20 @@
   }
   function narrDraw(c, ox, oy, text, size, unit) {
     const sz = size || 30;
-    const usz = Math.round(sz * 0.6);
+    const usz = sz;            // 괄호 설명도 제목과 같은 크기
     c.fillStyle = '#ffe45c'; c.fillRect(ox, oy, 750, 62);
     c.fillStyle = INK; c.fillRect(ox, oy + 62, 750, 4);
-    c.font = '900 ' + sz + 'px ' + TOON;
+    c.font = '800 ' + sz + 'px ' + TOON;
     const w1 = c.measureText(text).width;
     let w2 = 0;
-    if (unit) { c.font = '900 ' + usz + 'px ' + TOON; w2 = c.measureText(unit).width + 8; }
+    if (unit) { c.font = '800 ' + usz + 'px ' + TOON; w2 = c.measureText(unit).width + 8; }
     const sx = ox + 375 - (w1 + w2) / 2;
-    txt(c, text, sx, oy + 43, '900 ' + sz + 'px ' + TOON, INK);
-    if (unit) txt(c, unit, sx + w1 + 8, oy + 43, '900 ' + usz + 'px ' + TOON, INK);
+    txt(c, text, sx, oy + 43, '800 ' + sz + 'px ' + TOON, INK);
+    if (unit) txt(c, unit, sx + w1 + 8, oy + 43, '800 ' + usz + 'px ' + TOON, INK);
   }
   function sfxDraw(c, ox, oy, text, l, t, rot, size, color) {
     c.save(); c.translate(ox + l, oy + t + size); c.rotate(rot * Math.PI / 180);
-    c.font = '900 ' + size + 'px ' + TOON; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = INK;
+    c.font = '800 ' + size + 'px ' + TOON; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = INK;
     c.strokeText(text, 0, 0); c.fillStyle = color || '#ffd400'; c.fillText(text, 0, 0);
     c.restore();
   }
@@ -1758,8 +1779,8 @@
         coinArt(c, ox + x0, oy + 76, 92, q[0], sp >= 0 ? 'smile' : 'shock', sp >= 0 ? 'up' : 'down');
         bubbleDraw(c, ox, oy, NAME[q[0]] + ' ' + (sp >= 0 ? '콘탱고' : '백워데이션') + ' ' + fSign(sp) + '%', x0 + 100, 84, 220, 'dl', 24);
         const pans = scaleArt(c, ox + x0, oy + 196, 290, deg);
-        txt(c, '선물', pans.left.x, pans.left.y + 24, '900 22px ' + TOON, INK, 'center');
-        txt(c, '현물', pans.right.x, pans.right.y + 24, '900 22px ' + TOON, INK, 'center');
+        txt(c, '선물', pans.left.x, pans.left.y + 24, '800 22px ' + TOON, INK, 'center');
+        txt(c, '현물', pans.right.x, pans.right.y + 24, '800 22px ' + TOON, INK, 'center');
       });
     } else {
       two ? (coinAt(0, 130, 110, 220), coinAt(1, 400, 120, 210)) : coinAt(0, 270, 100, 240);
@@ -1768,7 +1789,7 @@
     }
   }
   function captionMetrics(c, f, data) {
-    c.font = '900 34px ' + TOON; const sl = wrapText(c, String(f.summary || '').replace(/^샘플 문구:\s*/, ''), 702);
+    c.font = '800 34px ' + TOON; const sl = wrapText(c, String(f.summary || '').replace(/^샘플 문구:\s*/, ''), 702);
     c.font = '600 26px ' + TOON; const dl = wrapText(c, String(f.text || '').replace(/^샘플 문구:\s*/, ''), 702);
     return { sl, dl, data: data || '', h: 5 + 16 + 44 + 10 + (data ? 38 : 0) + sl.length * 44 + 8 + dl.length * 35 + 22 };
   }
@@ -1781,10 +1802,10 @@
     if (f.target) chipDraw(c, x, y0, f.target, 'metal');
     let y = y0 + 44 + 10;
     if (m.data) {
-      c.font = '900 26px ' + TOON;
+      c.font = '800 26px ' + TOON;
       y += 34; drawRich(c, m.data, ox + 24, y - 8, INK); y += 4;
     }
-    c.font = '900 34px ' + TOON;
+    c.font = '800 34px ' + TOON;
     const opt = m.noState ? { noState: true } : undefined;
     m.sl.forEach((ln) => { y += 44; drawRich(c, ln, ox + 24, y - 10, INK, opt); });
     y += 8; c.font = '600 26px ' + TOON;
@@ -1792,8 +1813,12 @@
   }
 
   /* ---------- 오늘의 金 시황 요약: 콜라주 한 장 (2열 × 5행, 0~9번 10칸) ---------- */
-  async function buildToon(want) {
-    try { await document.fonts.load('900 30px Jua'); } catch (e) { /* 폰트가 없으면 고딕으로 대신 */ }
+  async function buildToon(want, probe) {
+    if (!probe) {               // 먼저 한 번 연습으로 그려서 쓰이는 글자를 모두 모은다
+      const used = [];
+      await buildToon(0.2, used);
+      await prepareToonFont(used.join(''));
+    }
     const logo = await loadLogo();
     const storeLogo = await loadStoreLogo();
     const CELL = 760, IN = 750, ART = 400, P = 32, GAP = 26;
@@ -1857,6 +1882,7 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const c = cv.getContext('2d');
     if (!c) throw new Error('canvas too large');
+    if (probe) c.fillText = (t) => { probe.push(String(t)); };
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#f3f3f7'; c.fillRect(0, 0, W, H);
     c.textAlign = 'left'; c.lineJoin = 'round';
@@ -1883,8 +1909,8 @@
         const cx = ox + IN / 2;
         /* 金에 시선이 모이는 배경: 은은한 금빛 후광 + 동심원 물결 + 반짝임 (방사형 줄무늬는 쓰지 않음) */
         {
-          let bfs = 96; c.font = '900 ' + bfs + 'px ' + TOON;
-          while (bfs > 60 && c.measureText('오늘의 金 시황 요약').width > IN - 60) { bfs -= 4; c.font = '900 ' + bfs + 'px ' + TOON; }
+          let bfs = 96; c.font = '800 ' + bfs + 'px ' + TOON;
+          while (bfs > 60 && c.measureText('오늘의 金 시황 요약').width > IN - 60) { bfs -= 4; c.font = '800 ' + bfs + 'px ' + TOON; }
           const bw1 = c.measureText('오늘의 ').width, bw2 = c.measureText('金').width, bwAll = c.measureText('오늘의 金 시황 요약').width;
           const gx = cx - bwAll / 2 + bw1 + bw2 / 2, gy = oy + 300 - bfs * 0.35;
           const glow = c.createRadialGradient(gx, gy, 10, gx, gy, 520);
@@ -1911,13 +1937,13 @@
         }
         const dateStr = r.date.replace(/-/g, '.') + ' (' + r.weekday + ')';
         box(c, cx - 230, oy + 60, 460, 64, 32, '#1d4ed8', INK, 4);
-        txt(c, dateStr, cx, oy + 104, '900 34px ' + TOON, '#ffffff', 'center');
+        txt(c, dateStr, cx, oy + 104, '800 34px ' + TOON, '#ffffff', 'center');
         const asof = asofLabel() + (GD.sample ? ' · 샘플 데이터' : '');
         if (asof) txt(c, asof, cx, oy + 162, '700 26px ' + TOON, '#1d4ed8', 'center');
         const t1 = '오늘의 ', t2 = '金', t3 = ' 시황 요약';
-        let fs = 96; c.font = '900 ' + fs + 'px ' + TOON;
-        while (fs > 60 && c.measureText(t1 + t2 + t3).width > IN - 60) { fs -= 4; c.font = '900 ' + fs + 'px ' + TOON; }
-        const ft = '900 ' + fs + 'px ' + TOON;
+        let fs = 96; c.font = '800 ' + fs + 'px ' + TOON;
+        while (fs > 60 && c.measureText(t1 + t2 + t3).width > IN - 60) { fs -= 4; c.font = '800 ' + fs + 'px ' + TOON; }
+        const ft = '800 ' + fs + 'px ' + TOON;
         const w1 = c.measureText(t1).width, w2 = c.measureText(t2).width, w3 = c.measureText(t3).width;
         const tx = cx - (w1 + w2 + w3) / 2, ty = oy + 300;
         box(c, tx + w1 - 10, ty - fs * 0.86, w2 + 20, fs * 1.02, 14, '#ffe45c');
@@ -1951,7 +1977,7 @@
         const fxTop = oy + 600 + priceExtra;
         const ay2 = oy + priceExtra / 2;
         if (hasDm) {
-          narrDraw(c, ox, oy, '오늘의 시세', 28, '(골드바/실버바 기준, 1돈, 3.75g)');
+          narrDraw(c, ox, oy, '오늘의 시세', 30, '(골드바/실버바 기준, 1돈, 3.75g)');
           const chgPart = (key) => {
             const chg = dm[key + '_chg'];
             if (chg === null || chg === undefined) return '(변동 ' + fInt(Number(dm[key + '_abs'])) + '원)';
@@ -1969,9 +1995,16 @@
           const gk = dm.gold_sell_chg, sk = dm.silver_sell_chg;
           const gx = Number(gk) < 0 ? ['sweat', 'down'] : (Number(gk) > 0 ? ['proud', 'up'] : ['smile', 'down']);
           const sx = Number(sk) < 0 ? ['sweat', 'down'] : (Number(sk) > 0 ? ['proud', 'up'] : ['smile', 'down']);
-          bubbleDraw(c, ox, ay2, '순금<br>살 때 ' + fInt(dm.gold_buy) + '원 ' + chgPart('gold_buy') + '<br>팔 때 ' + fInt(dm.gold_sell) + '원 ' + chgPart('gold_sell'), 14, 140, 330, 'dl', 24, { nowrap: true });
+          /* 두 말풍선은 같은 글씨 크기로, 겹치지 않게 나란히 놓는다 */
+          const gTxt = '순금<br>살 때 ' + fInt(dm.gold_buy) + '원 ' + chgPart('gold_buy') + '<br>팔 때 ' + fInt(dm.gold_sell) + '원 ' + chgPart('gold_sell');
+          const sTxt = '은<br>살 때 ' + fInt(dm.silver_buy) + '원 ' + chgPart('silver_buy') + '<br>팔 때 ' + fInt(dm.silver_sell) + '원 ' + chgPart('silver_sell');
+          let bSz = 24, gW, sW;
+          const bubW = (t) => { c.font = '800 ' + bSz + 'px ' + TOON; return Math.max.apply(null, t.split('<br>').map((ln) => richWidth(c, ln))) + 44; };
+          for (;; bSz -= 1) { gW = Math.max(330, bubW(gTxt)); sW = Math.max(Math.min(330, 720 - gW), bubW(sTxt)); if (gW + sW <= 720 || bSz <= 16) break; }
+          const gL = Math.max(10, Math.min(179 - gW / 2, 730 - sW - gW)), sL = Math.max(gL + gW + 10, Math.min(541 - sW / 2, 740 - sW));
+          bubbleDraw(c, ox, ay2, gTxt, gL, 140, gW, 'dl', bSz, { nowrap: true, fixed: true });
           coinArt(c, ox + 79, ay2 + 316, 230, 'gold', gx[0], gx[1]);
-          bubbleDraw(c, ox, ay2, '은<br>살 때 ' + fInt(dm.silver_buy) + '원 ' + chgPart('silver_buy') + '<br>팔 때 ' + fInt(dm.silver_sell) + '원 ' + chgPart('silver_sell'), 376, 140, 330, 'dr', 24, { nowrap: true });
+          bubbleDraw(c, ox, ay2, sTxt, sL, 140, sW, 'dr', bSz, { nowrap: true, fixed: true });
           coinArt(c, ox + 441, ay2 + 316, 230, 'silver', sx[0], sx[1]);
           c.fillStyle = '#fff'; c.fillRect(ox, fxTop, IN, y + h - 5 - fxTop);
           c.fillStyle = INK; c.fillRect(ox, fxTop, IN, 5);
@@ -1980,7 +2013,7 @@
           c.font = '700 26px ' + TOON; c.fillStyle = INK;
           richCentered(c, '달러/원 ' + f2(Number(r.usdkrw)) + '원' + (fxc === null ? '' : ' (' + fSign(fxc) + '%)'), ox + IN / 2, fxTop + 56, INK);
         } else {
-          narrDraw(c, ox, oy, '오늘의 원화 시세 (1돈 = 3.75g)', 28);
+          narrDraw(c, ox, oy, '오늘의 원화 시세 (1돈 = 3.75g)', 30);
           const gd = Number(r.gold_krw_dod_pct), sd = Number(r.silver_krw_dod_pct);
           bubbleDraw(c, ox, ay2, '내 몸값은<br>' + fInt(Number(r.gold_krw_don)) + '원입니다.', 36, 100, 320, 'dl', 32);
           coinArt(c, ox + 60, ay2 + 268, 230, 'gold', gd < 0 ? 'sweat' : 'proud', gd < 0 ? 'down' : 'up');
@@ -1993,13 +2026,13 @@
           txt(c, '국제 현물가 환산 · 달러/원 ' + f2(Number(r.usdkrw)) + '원', ox + IN / 2, fxTop + 56, '700 26px ' + TOON, INK, 'center');
         }
       } else if (q.id === 'range') {
-        narrDraw(c, ox, oy, '최근 30일 최고·최저·차이', 28, '(국내 시세, 원/돈)');
+        narrDraw(c, ox, oy, '최근 30일 최고·최저·차이', 30, '(국내 시세, 원/돈)');
         const bh2 = Math.floor((h - 10 - 66 - 24) / 2);
         [['gold', stG, '금', '#f6c32d', '#fff4d6'], ['silver', stS, '은', '#cfd8e3', '#eaf0f8']].forEach((q2, k) => {
           const st = q2[1], by = oy + 78 + k * (bh2 + 12);
           box(c, ox + 10, by, IN - 20, bh2, 18, q2[4], INK, 4);
           coinArt(c, ox + 22, by + 18, 120, q2[0], st.gap > 0 ? 'proud' : 'smile', 'up');
-          txt(c, q2[2] + ' 국내 시세 · ' + mdLabel(st.first) + '~' + mdLabel(st.last), ox + 160, by + 40, '900 26px ' + TOON, INK);
+          txt(c, q2[2] + ' 국내 시세 · ' + mdLabel(st.first) + '~' + mdLabel(st.last), ox + 160, by + 40, '800 26px ' + TOON, INK);
           miniRange(c, GD.rows, q2[0] + '_krw_don', ox + 160, by + 52, IN - 20 - 160 - 20, Math.round(bh2 * 0.36), q2[3], st,
             q2[0] === 'gold' ? { line: '#e0a100', fill: '#f0b400' } : { line: '#5b6b82', fill: '#7b8ba3' });
           const cw = Math.floor((IN - 20 - 36) / 3), cy = by + Math.round(bh2 * 0.36) + 66, chh = by + bh2 - 14 - cy;
@@ -2007,13 +2040,13 @@
             ['차이', fInt(st.gap) + '원', '최저 대비 +' + st.pct.toFixed(2) + '%', INK]].forEach((it, j) => {
             const cx0 = ox + 10 + 12 + j * (cw + 6);
             box(c, cx0, cy, cw, chh, 12, '#ffffff', INK, 3);
-            txt(c, it[0], cx0 + cw / 2, cy + 30, '900 22px ' + TOON, it[3], 'center');
-            txt(c, it[1], cx0 + cw / 2, cy + chh / 2 + 14, '900 29px ' + TOON, INK, 'center');
+            txt(c, it[0], cx0 + cw / 2, cy + 30, '800 22px ' + TOON, it[3], 'center');
+            txt(c, it[1], cx0 + cw / 2, cy + chh / 2 + 14, '800 29px ' + TOON, INK, 'center');
             txt(c, it[2], cx0 + cw / 2, cy + chh - 14, '700 19px ' + TOON, '#555555', 'center');
           });
         });
       } else if (q.id === 'store') {
-        narrDraw(c, ox, oy, '우리 매장 안내', 28);
+        narrDraw(c, ox, oy, '우리 매장 안내', 30);
         /* 재구성한 매장 로고(엠블럼·상호·지점) + 큰 전화번호 + 안내 문구를 칸 가운데에 */
         const pw8 = 500, ph8 = storeLogo ? Math.round((pw8 * storeLogo.height) / storeLogo.width) : 335;
         const ld = ph8 + 52, blockH = ld + 36 + 70 + 34 + 26;
@@ -2021,7 +2054,7 @@
         const cx = ox + IN / 2;
         storeLogoPanel(c, storeLogo, cx, top, pw8);
         const py = top + ld + 36 + 62;
-        c.textAlign = 'center'; c.font = '900 72px ' + TOON; c.lineWidth = 11; c.strokeStyle = INK; c.lineJoin = 'round';
+        c.textAlign = 'center'; c.font = '800 72px ' + TOON; c.lineWidth = 11; c.strokeStyle = INK; c.lineJoin = 'round';
         c.strokeText(STORE.tel, cx, py); c.fillStyle = '#ffd400'; c.fillText(STORE.tel, cx, py);
         c.textAlign = 'left';
         txt(c, '금·은 거래와 시세 상담은 언제든 문의하십시오.', cx, py + 34 + 26, '700 26px ' + TOON, '#444444', 'center');
@@ -2030,11 +2063,18 @@
         if (q.id === 'factor') {
           factorArt(c, ox, ay, f, q.i, r, ex, oy);
         } else if (q.kw) {
-          narrDraw(c, ox, oy, '오늘의 체크포인트', 28, '(핵심 요인 모니터링)');
+          narrDraw(c, ox, oy, '오늘의 체크포인트', 30, '(핵심 요인 모니터링)');
           const cols = ['#ffe45c', '#ffc2c2', '#bfe3ff', '#c9f0d0'];
           const bw = 330, bh = 84;
           const pos = q.kw.length === 2 ? [[30, 160], [390, 160]]
             : (q.kw.length === 3 ? [[30, 110], [390, 110], [210, 214]] : [[30, 110], [390, 110], [30, 214], [390, 214]]);
+          /* 네 상자 글씨는 가장 긴 문구에 맞춘 한 가지 크기로 */
+          let sz = 36;
+          q.kw.forEach((k) => {
+            const room = TOPICS.find((t) => topicHit(t, k)) ? bw - 100 : bw - 36;
+            c.font = '800 ' + sz + 'px ' + TOON;
+            while (sz > 18 && c.measureText(k).width > room) { sz -= 2; c.font = '800 ' + sz + 'px ' + TOON; }
+          });
           q.kw.forEach((k, i) => {
             const pp = pos[i];
             box(c, ox + pp[0], ay + pp[1], bw, bh, 18, cols[i], INK, 4);
@@ -2042,14 +2082,11 @@
             const room = tp ? bw - 100 : bw - 36;
             const tcx = ox + pp[0] + (tp ? 84 + room / 2 : bw / 2);
             if (tp) tp.draw(c, ox + pp[0] + 46, ay + pp[1] + bh / 2, 62);
-            let sz = 36;
-            c.font = '900 ' + sz + 'px ' + TOON;
-            while (sz > 18 && c.measureText(k).width > room) { sz -= 2; c.font = '900 ' + sz + 'px ' + TOON; }
-            txt(c, k, tcx, ay + pp[1] + bh / 2 + sz * 0.34, '900 ' + sz + 'px ' + TOON, INK, 'center');
+            txt(c, k, tcx, ay + pp[1] + bh / 2 + sz * 0.34, '800 ' + sz + 'px ' + TOON, INK, 'center');
           });
           calendarArt(c, ox + 315, ay + 300, 110);
         } else {
-          narrDraw(c, ox, oy, '오늘의 체크포인트', 28);
+          narrDraw(c, ox, oy, '오늘의 체크포인트', 30);
           calendarArt(c, ox + 265, ay + 84, 200);
           bubbleDraw(c, ox, ay, '발표 시각을<br>꼭 확인하십시오.', 20, 90, 240, 'dl', 26);
           sfxDraw(c, ox, ay, '두근!', 540, 84, 8, 64);
@@ -2060,7 +2097,7 @@
       c.strokeStyle = INK; c.lineWidth = 5; rr(c, x + 2.5, y + 2.5, CELL - 5, h - 5, 18); c.stroke();
       /* 번호 배지 */
       box(c, x - 4, y - 4, 52, 52, 12, INK);
-      txt(c, String(num), x + 22, y + 37, '900 34px ' + TOON, '#ffffff', 'center');
+      txt(c, String(num), x + 22, y + 37, '800 34px ' + TOON, '#ffffff', 'center');
     };
     cuts.forEach((q, k) => {
       const col = k % 2, row = Math.floor(k / 2);
@@ -2696,26 +2733,26 @@
       c.drawImage(k, e[0], e[1], e[2], e[3], x0, top, emH, emH);
       c.drawImage(k, t[0], t[1], t[2], t[3], x0 + emH + gap, top + (emH - txH) / 2, txW, txH);
     } else {
-      txt(c, STORE.name, cx, top + emH / 2 + 14, '900 40px ' + TOON, INK, 'center');
+      txt(c, STORE.name, cx, top + emH / 2 + 14, '800 40px ' + TOON, INK, 'center');
     }
-    c.font = '900 ' + pillFs + 'px ' + TOON;
+    c.font = '800 ' + pillFs + 'px ' + TOON;
     const pw = c.measureText(STORE.branch).width + pillFs * 1.8, ph = Math.round(pillFs * 1.7), py = top + emH + 22;
     box(c, cx - pw / 2, py, pw, ph, ph / 2, STORE.pill, INK, 4);
-    txt(c, STORE.branch, cx, py + ph / 2 + pillFs * 0.36, '900 ' + pillFs + 'px ' + TOON, '#ffffff', 'center');
+    txt(c, STORE.branch, cx, py + ph / 2 + pillFs * 0.36, '800 ' + pillFs + 'px ' + TOON, '#ffffff', 'center');
     return emH + 22 + ph;
   }
   function storeLogoPanel(c, im, cx, top, w) {
     /* 상자 없이 검은색 로고·상호를 배경 위에 바로 놓는다 */
     const h = im ? Math.round((w * im.height) / im.width) : Math.round(w * 0.67), x = cx - w / 2;
     if (im) c.drawImage(tinted(im, INK), x, top, w, h);
-    else txt(c, STORE.name, cx, top + h / 2 + 14, '900 40px ' + TOON, INK, 'center');
+    else txt(c, STORE.name, cx, top + h / 2 + 14, '800 40px ' + TOON, INK, 'center');
     /* 지점 배지: 상호 바로 아래, 배경보다 진한 색 바탕 + 흰 글자 */
     const fs = Math.round(w / 12);
-    c.font = '900 ' + fs + 'px ' + TOON;
+    c.font = '800 ' + fs + 'px ' + TOON;
     const pw = c.measureText(STORE.branch).width + fs * 1.8, ph = Math.round(fs * 1.7);
     const py = top + h - Math.round(h * 0.06);
     box(c, cx - pw / 2, py, pw, ph, ph / 2, STORE.pill, INK, 4);
-    txt(c, STORE.branch, cx, py + ph / 2 + fs * 0.36, '900 ' + fs + 'px ' + TOON, '#ffffff', 'center');
+    txt(c, STORE.branch, cx, py + ph / 2 + fs * 0.36, '800 ' + fs + 'px ' + TOON, '#ffffff', 'center');
     return h + ph / 2;          // 배지까지 포함한 높이
   }
   /* 원형 로고를 동그랗게 잘라 그린다 (테두리 포함) */
