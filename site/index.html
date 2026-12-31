@@ -304,7 +304,14 @@
   });
 })();
 </script>
-<script src="app.js"></script>
+<script>
+  /* 브라우저가 예전 app.js를 보관해 쓰지 않도록, 열 때마다 최신 파일을 받는다 */
+  (function () {
+    var s = document.createElement('script');
+    s.src = 'app.js?v=' + Date.now();
+    document.body.appendChild(s);
+  })();
+</script>
 
 </body>
 </html>
