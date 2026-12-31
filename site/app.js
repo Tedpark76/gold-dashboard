@@ -2174,7 +2174,8 @@
     return fc;
   }
   async function makeToonVideo(src, size, onTick) {
-    const secs = videoSeconds(src.panelRects.length);
+    const cuts = src.panelRects.slice(1);          // 맨 앞의 '전체' 한 장은 영상에 넣지 않는다 (ZIP에는 그대로 들어감)
+    const secs = videoSeconds(cuts.length);
     const totalSec = secs.reduce((s, v) => s + v, 0);
     /* 배경음악 준비: 영상 길이에 맞춰 처음엔 서서히 커지고 끝에서 서서히 작아진다 */
     let ac = null, bgmSrc = null, audioTrack = null;
@@ -2197,7 +2198,7 @@
     const type = pickVideoType(!!audioTrack);
     if (!type) throw new Error('unsupported');
     const withAudio = !!audioTrack && type.indexOf('mp4a') + type.indexOf('opus') > -2;
-    const frames = src.panelRects.map((rc) => composeVideoFrame(src, rc, src.toonDpr, size));
+    const frames = cuts.map((rc) => composeVideoFrame(src, rc, src.toonDpr, size));
     const vc = document.createElement('canvas');
     vc.width = size.w; vc.height = size.h;
     const g = vc.getContext('2d');
