@@ -12,7 +12,7 @@
  "silver_sell_chg": -10,
  "silver_sell_abs": 10,
  "date": "2027-01-02",
- "updated_at": "2027-01-02T12:10+09:00",
+ "updated_at": "2027-01-02T14:10+09:00",
  "source": "https://msi-lsh.tail30ec9f.ts.net/gold-data",
  "prev": {
   "gold_buy": 674000,
