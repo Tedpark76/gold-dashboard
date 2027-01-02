@@ -1,24 +1,24 @@
 {
  "gold_buy": 674000,
  "gold_sell": 603000,
- "silver_buy": 7570,
- "silver_sell": 6470,
- "gold_buy_chg": 1000,
- "gold_buy_abs": 1000,
+ "silver_buy": 7560,
+ "silver_sell": 6460,
+ "gold_buy_chg": 0,
+ "gold_buy_abs": 0,
  "gold_sell_chg": 0,
  "gold_sell_abs": 0,
- "silver_buy_chg": 70,
- "silver_buy_abs": 70,
- "silver_sell_chg": 60,
- "silver_sell_abs": 60,
- "date": "2027-01-01",
- "updated_at": "2027-01-01T18:10+09:00",
+ "silver_buy_chg": -10,
+ "silver_buy_abs": 10,
+ "silver_sell_chg": -10,
+ "silver_sell_abs": 10,
+ "date": "2027-01-02",
+ "updated_at": "2027-01-02T10:10+09:00",
  "source": "https://msi-lsh.tail30ec9f.ts.net/gold-data",
  "prev": {
-  "gold_buy": 673000,
+  "gold_buy": 674000,
   "gold_sell": 603000,
-  "silver_buy": 7500,
-  "silver_sell": 6410,
-  "date": "2026-12-31"
+  "silver_buy": 7570,
+  "silver_sell": 6470,
+  "date": "2027-01-01"
  }
 }
